@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "Lead with Intent: Why I Stopped Writing Detailed Instructions for AI"
-date: 2026-11-26 09:00:00 -0800
+date: 2026-11-26 08:00:00 -0800
 ---
 
 *What I learned from building software outside my expertise, from my team's move from SOPs to skills to intent, and from a small meta-instruction skill that changed how I lead AI.*
