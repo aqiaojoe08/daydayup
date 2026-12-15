@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         StudyTube
 // @namespace    yuliang.userscripts
-// @version      1.32.0
-// @description  A study dashboard on YouTube and Google: one sidebar with today's + tomorrow's calendar, keyword-filtered unread Gmail, and AI-lab research news from the last 7 days (Anthropic, OpenAI, DeepMind), newest first with hover previews, all in one shared visual style. On YouTube it also covers burned-in captions with a movable overlay, replaces the related-videos rail, docks a panel on the home page, and hides the Shorts shelf.
+// @version      1.33.0
+// @description  A study dashboard on YouTube and Google: one sidebar with today's + tomorrow's calendar, keyword-filtered unread Gmail, and AI-lab research news from the last 7 days (Anthropic research, Claude articles, OpenAI, DeepMind), newest first with hover previews, all in one shared visual style. On YouTube it also covers burned-in captions with a movable overlay, replaces the related-videos rail, docks a panel on the home page, and hides the Shorts shelf.
 // @author       yuliang
 // @match        https://www.youtube.com/*
 // @match        https://www.google.com/*
@@ -15,6 +15,7 @@
 // @connect      openai.com
 // @connect      deepmind.google
 // @connect      anthropic.com
+// @connect      claude.com
 // @connect      mail.google.com
 // @connect      calendar.google.com
 // @downloadURL  https://github.com/aqiaojoe08/daydayup/raw/refs/heads/main/studyhub.user.js
@@ -590,6 +591,32 @@
         return items;
     }
 
+    // claude.com/resources/articles is server-rendered; each card holds an h3 title, a
+    // "Dec 9, 2026" date in its meta span, and product tags. The same article can appear
+    // in both the featured carousel and the grid, hence the de-dupe.
+    function parseClaudeArticles(htmlText, icon, limit) {
+        if (!htmlText) return [];
+        const doc = parseHtml(htmlText);
+        const seen = new Set();
+        const items = [];
+        for (const a of doc.querySelectorAll('a[href^="/resources/articles/"]')) {
+            const href = a.getAttribute('href');
+            if (seen.has(href)) continue;
+            const title = a.querySelector('h3, [class*="__title"]')?.textContent.replace(/\s+/g, ' ').trim();
+            if (!title) continue;
+            seen.add(href);
+            items.push({
+                icon,
+                title,
+                url: 'https://claude.com' + href,
+                date: a.querySelector('[class*="__meta"]')?.textContent.trim(),
+                tag: a.querySelector('[class*="__productTag"]')?.textContent.trim() || 'Article',
+            });
+            if (items.length >= limit) break;
+        }
+        return items;
+    }
+
     // deepmind.google/research/publications/ is server-rendered, newest first
     function parseDeepMindPubs(htmlText, icon, limit) {
         if (!htmlText) return [];
@@ -620,6 +647,7 @@
             // Anthropic has no RSS feed; scrape its research listing page instead.
             // Limits are generous because the 7-day filter below prunes most of what comes back.
             gmFetch('https://www.anthropic.com/research').then(x => parseAnthropicResearch(x, icon('anthropic.com'), 30)),
+            gmFetch('https://claude.com/resources/articles').then(x => parseClaudeArticles(x, icon('claude.com'), 30)),
             gmFetch('https://openai.com/news/rss.xml').then(x => filterOpenAIResearch(parseFeed(x, icon('openai.com'), 60), 20)),
             gmFetch('https://deepmind.google/research/publications/').then(x => parseDeepMindPubs(x, icon('deepmind.google'), 30)),
         ];
